@@ -12,6 +12,17 @@
 #include "opencv2/core/ocl.hpp"
 #include "parameterparser.h"
 
+namespace {
+
+// cv::imread/cv::imwrite take a cv::String (std::string). std::filesystem::path only
+// converts implicitly where the native narrow type is char (POSIX). On Windows the
+// native type is wchar_t, so MinGW/MSVC builds need an explicit narrow conversion.
+std::string toPathString(const std::filesystem::path& path) {
+  return path.string();
+}
+
+} // namespace
+
 static constexpr int CH2_OFFSET = 3606;
 static constexpr int CH3_OFFSET = 1804;
 
@@ -165,7 +176,7 @@ void writeNaturalColor(const std::vector<cv::UMat>& channels, const std::filesys
   auto hueCorrectedImg = ImageProc::hue(RGB321Image, rules, 40.0);
 
   // For now just write out the raw 321
-  cv::imwrite(outputPath, hueCorrectedImg);
+  cv::imwrite(toPathString(outputPath), hueCorrectedImg);
 }
 
 /**
@@ -244,9 +255,9 @@ int main(int argc, char** argv) {
     // VIS1
     std::vector<cv::Mat> VIS1_channels;
 
-    cv::Mat VIS1_ch1 = cv::imread(RDASDirectory / "MSUGS_VIS1" / "MSUGS-VIS-1.png", cv::IMREAD_GRAYSCALE); // R
-    cv::Mat VIS1_ch2 = cv::imread(RDASDirectory / "MSUGS_VIS1" / "MSUGS-VIS-2.png", cv::IMREAD_GRAYSCALE); // G
-    cv::Mat VIS1_ch3 = cv::imread(RDASDirectory / "MSUGS_VIS1" / "MSUGS-VIS-3.png", cv::IMREAD_GRAYSCALE); // B
+    cv::Mat VIS1_ch1 = cv::imread(toPathString(RDASDirectory / "MSUGS_VIS1" / "MSUGS-VIS-1.png"), cv::IMREAD_GRAYSCALE); // R
+    cv::Mat VIS1_ch2 = cv::imread(toPathString(RDASDirectory / "MSUGS_VIS1" / "MSUGS-VIS-2.png"), cv::IMREAD_GRAYSCALE); // G
+    cv::Mat VIS1_ch3 = cv::imread(toPathString(RDASDirectory / "MSUGS_VIS1" / "MSUGS-VIS-3.png"), cv::IMREAD_GRAYSCALE); // B
 
     VIS1_channels.push_back(VIS1_ch1);
     VIS1_channels.push_back(VIS1_ch2);
@@ -257,9 +268,9 @@ int main(int argc, char** argv) {
     // VIS2
     std::vector<cv::Mat> VIS2_channels;
 
-    cv::Mat VIS2_ch1 = cv::imread(RDASDirectory / "MSUGS_VIS2" / "MSUGS-VIS-1.png", cv::IMREAD_GRAYSCALE); // R
-    cv::Mat VIS2_ch2 = cv::imread(RDASDirectory / "MSUGS_VIS2" / "MSUGS-VIS-2.png", cv::IMREAD_GRAYSCALE); // G
-    cv::Mat VIS2_ch3 = cv::imread(RDASDirectory / "MSUGS_VIS2" / "MSUGS-VIS-3.png", cv::IMREAD_GRAYSCALE); // B
+    cv::Mat VIS2_ch1 = cv::imread(toPathString(RDASDirectory / "MSUGS_VIS2" / "MSUGS-VIS-1.png"), cv::IMREAD_GRAYSCALE); // R
+    cv::Mat VIS2_ch2 = cv::imread(toPathString(RDASDirectory / "MSUGS_VIS2" / "MSUGS-VIS-2.png"), cv::IMREAD_GRAYSCALE); // G
+    cv::Mat VIS2_ch3 = cv::imread(toPathString(RDASDirectory / "MSUGS_VIS2" / "MSUGS-VIS-3.png"), cv::IMREAD_GRAYSCALE); // B
 
     VIS2_channels.push_back(VIS2_ch1);
     VIS2_channels.push_back(VIS2_ch2);
@@ -288,9 +299,9 @@ int main(int argc, char** argv) {
   std::vector<cv::Mat> VIS1_channels;
   std::vector<cv::UMat> VIS1_alignedChannels;
 
-  cv::Mat VIS1_ch1 = cv::imread(VIS1_directory / "MSUGS-VIS-1.png", cv::IMREAD_UNCHANGED); // R
-  cv::Mat VIS1_ch2 = cv::imread(VIS1_directory / "MSUGS-VIS-2.png", cv::IMREAD_UNCHANGED); // G
-  cv::Mat VIS3_ch3 = cv::imread(VIS1_directory / "MSUGS-VIS-3.png", cv::IMREAD_UNCHANGED); // B
+  cv::Mat VIS1_ch1 = cv::imread(toPathString(VIS1_directory / "MSUGS-VIS-1.png"), cv::IMREAD_UNCHANGED); // R
+  cv::Mat VIS1_ch2 = cv::imread(toPathString(VIS1_directory / "MSUGS-VIS-2.png"), cv::IMREAD_UNCHANGED); // G
+  cv::Mat VIS3_ch3 = cv::imread(toPathString(VIS1_directory / "MSUGS-VIS-3.png"), cv::IMREAD_UNCHANGED); // B
 
   VIS1_channels.push_back(VIS1_ch1);
   VIS1_channels.push_back(VIS1_ch2);
@@ -303,9 +314,9 @@ int main(int argc, char** argv) {
   std::vector<cv::Mat> VIS2_channels;
   std::vector<cv::UMat> VIS2_alignedChannels;
 
-  cv::Mat VIS2_ch1 = cv::imread(VIS2_directory / "MSUGS-VIS-1.png", cv::IMREAD_UNCHANGED); // R
-  cv::Mat VIS2_ch2 = cv::imread(VIS2_directory / "MSUGS-VIS-2.png", cv::IMREAD_UNCHANGED); // G
-  cv::Mat VIS2_ch3 = cv::imread(VIS2_directory / "MSUGS-VIS-3.png", cv::IMREAD_UNCHANGED); // B
+  cv::Mat VIS2_ch1 = cv::imread(toPathString(VIS2_directory / "MSUGS-VIS-1.png"), cv::IMREAD_UNCHANGED); // R
+  cv::Mat VIS2_ch2 = cv::imread(toPathString(VIS2_directory / "MSUGS-VIS-2.png"), cv::IMREAD_UNCHANGED); // G
+  cv::Mat VIS2_ch3 = cv::imread(toPathString(VIS2_directory / "MSUGS-VIS-3.png"), cv::IMREAD_UNCHANGED); // B
 
   VIS2_channels.push_back(VIS2_ch1);
   VIS2_channels.push_back(VIS2_ch2);
@@ -324,9 +335,9 @@ int main(int argc, char** argv) {
         std::filesystem::create_directory(output_directory);
 
       std::cout << "Saving VIS1..." << std::endl;
-      cv::imwrite(output_directory / "MSUGS-VIS-1.png", VIS1_channels[0]);
-      cv::imwrite(output_directory / "MSUGS-VIS-2.png", VIS1_channels[1]);
-      cv::imwrite(output_directory / "MSUGS-VIS-3.png", VIS1_channels[2]);
+      cv::imwrite(toPathString(output_directory / "MSUGS-VIS-1.png"), VIS1_channels[0]);
+      cv::imwrite(toPathString(output_directory / "MSUGS-VIS-2.png"), VIS1_channels[1]);
+      cv::imwrite(toPathString(output_directory / "MSUGS-VIS-3.png"), VIS1_channels[2]);
 
       // Product.cbor is identical due to the lack of calibration
       std::filesystem::path cborTarget = output_directory / "product.cbor";
@@ -346,9 +357,9 @@ int main(int argc, char** argv) {
         std::filesystem::create_directory(output_directory);
 
       std::cout << "Saving VIS2..." << std::endl;
-      cv::imwrite(output_directory / "MSUGS-VIS-1.png", VIS2_channels[0]);
-      cv::imwrite(output_directory / "MSUGS-VIS-2.png", VIS2_channels[1]);
-      cv::imwrite(output_directory / "MSUGS-VIS-3.png", VIS2_channels[2]);
+      cv::imwrite(toPathString(output_directory / "MSUGS-VIS-1.png"), VIS2_channels[0]);
+      cv::imwrite(toPathString(output_directory / "MSUGS-VIS-2.png"), VIS2_channels[1]);
+      cv::imwrite(toPathString(output_directory / "MSUGS-VIS-3.png"), VIS2_channels[2]);
 
       // Product.cbor is identical due to the lack of calibration
       std::filesystem::path cborTarget = output_directory / "product.cbor";
@@ -380,9 +391,9 @@ int main(int argc, char** argv) {
     std::filesystem::create_directory(output_directory);
 
   std::cout << "Saving..." << std::endl;
-  cv::imwrite(output_directory / "MSUGS-VIS-1.png", mergedCH1);
-  cv::imwrite(output_directory / "MSUGS-VIS-2.png", mergedCH2);
-  cv::imwrite(output_directory / "MSUGS-VIS-3.png", mergedCH3);
+  cv::imwrite(toPathString(output_directory / "MSUGS-VIS-1.png"), mergedCH1);
+  cv::imwrite(toPathString(output_directory / "MSUGS-VIS-2.png"), mergedCH2);
+  cv::imwrite(toPathString(output_directory / "MSUGS-VIS-3.png"), mergedCH3);
 
   // Product.cbor is identical from either VIS due to the lack of calibration
   std::filesystem::path cborTarget = output_directory / "product.cbor";
