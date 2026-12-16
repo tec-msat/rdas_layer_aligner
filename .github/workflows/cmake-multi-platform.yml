@@ -35,7 +35,33 @@ jobs:
       run: |
         echo "build-output-dir=${{ github.workspace }}/build" >> "$GITHUB_OUTPUT"
 
-    - name: Configure CMake on Linux
+    - name: Install Linux dependencies
+      if: runner.os == 'Linux'
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          libopencv-dev \
+          pkg-config \
+          ocl-icd-opencl-dev \
+          opencl-headers
+
+    - name: Install Windows dependencies (vcpkg)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        # Install OpenCV, OpenCL, and pkg-config from vcpkg
+        vcpkg install opencv4:x64-windows opencl:x64-windows pkgconf:x64-windows
+
+        # Locate the pkg-config executable installed by vcpkg
+        $pkgconf = Get-ChildItem "C:/vcpkg/installed/x64-windows" -Recurse `
+          -Include "pkg-config.exe","pkgconf.exe" -ErrorAction SilentlyContinue |
+          Select-Object -First 1
+        if (-not $pkgconf) { throw "pkg-config executable not found after vcpkg install" }
+
+        "PKG_CONFIG_EXECUTABLE=$($pkgconf.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+        "PKG_CONFIG_PATH=C:/vcpkg/installed/x64-windows/lib/pkgconfig;C:/vcpkg/installed/x64-windows/share/pkgconfig" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+    - name: Configure CMake (Linux)
       if: runner.os == 'Linux'
       run: >
         cmake -B ${{ steps.strings.outputs.build-output-dir }}
@@ -44,12 +70,19 @@ jobs:
         -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
         -S ${{ github.workspace }}
 
-    - name: Configure CMake on Windows
+    - name: Configure CMake (Windows)
       if: runner.os == 'Windows'
-      run: >
-        cmake -B ${{ steps.strings.outputs.build-output-dir }}
-        -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
-        -S ${{ github.workspace }}
+      shell: pwsh
+      run: |
+        $cmakeArgs = @(
+          "-B", "${{ steps.strings.outputs.build-output-dir }}",
+          "-DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake",
+          "-DVCPKG_TARGET_TRIPLET=x64-windows",
+          "-DPKG_CONFIG_EXECUTABLE=$env:PKG_CONFIG_EXECUTABLE",
+          "-DCMAKE_BUILD_TYPE=${{ matrix.build_type }}",
+          "-S", "${{ github.workspace }}"
+        )
+        cmake @cmakeArgs
 
     - name: Build
       run: >
