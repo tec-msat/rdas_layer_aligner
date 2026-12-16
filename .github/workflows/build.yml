@@ -1,0 +1,106 @@
+name: Build
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+    paths-ignore:
+      - '**.md'
+      - 'img/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Linux (x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            pkg-config \
+            libopencv-dev \
+            libjsoncpp-dev \
+            ocl-icd-opencl-dev \
+            opencl-headers
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Stage artifacts
+        run: |
+          mkdir -p dist
+          cp build/rdas_aligner dist/
+          cp config.json dist/
+          chmod +x dist/rdas_aligner
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdas_aligner-linux-x86_64
+          path: dist/
+          if-no-files-found: error
+
+  windows:
+    name: Windows (x86_64)
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2 (UCRT64 toolchain + deps)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: >-
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-opencv
+            mingw-w64-ucrt-x86_64-jsoncpp
+            mingw-w64-ucrt-x86_64-opencl-headers
+            mingw-w64-ucrt-x86_64-ocl-icd
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Stage artifacts
+        run: |
+          mkdir -p dist
+          cp build/rdas_aligner.exe dist/
+          cp config.json dist/
+          # Bundle every runtime DLL this binary needs from the UCRT64 prefix so the
+          # artifact runs on a machine without MSYS2 installed.
+          ldd build/rdas_aligner.exe \
+            | awk '/\/ucrt64\/bin\// { print $3 }' \
+            | xargs -r -I{} cp -n {} dist/
+          echo "Staged files:"
+          ls -l dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdas_aligner-windows-x86_64
+          path: dist/
+          if-no-files-found: error
