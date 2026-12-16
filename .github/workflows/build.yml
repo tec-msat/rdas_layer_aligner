@@ -77,7 +77,32 @@ jobs:
             mingw-w64-ucrt-x86_64-opencv
             mingw-w64-ucrt-x86_64-jsoncpp
             mingw-w64-ucrt-x86_64-opencl-headers
-            mingw-w64-ucrt-x86_64-ocl-icd
+
+      - name: Install OpenCL ICD loader
+        run: |
+          # The package was renamed across MSYS2 releases; try the known names and
+          # tolerate a miss because CMake can still link against the stub if the
+          # loader is not installed.
+          for pkg in \
+            mingw-w64-ucrt-x86_64-opencl-icd \
+            mingw-w64-ucrt-x86_64-ocl-icd \
+            mingw-w64-ucrt-x86_64-opencl-icd-loader; do
+            if pacman -S --noconfirm --needed "$pkg"; then
+              echo "Installed $pkg"
+              exit 0
+            fi
+            echo "Package not available: $pkg"
+          done
+          echo "::warning::No OpenCL ICD loader package found; continuing without it."
+
+      - name: Verify dependencies
+        run: |
+          cmake --version
+          test -f /ucrt64/include/CL/cl.h || {
+            echo "::error::OpenCL headers (CL/cl.h) are missing from the UCRT64 prefix"
+            exit 1
+          }
+          ls /ucrt64/lib/libOpenCL* 2>/dev/null || echo "No libOpenCL import library found"
 
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
@@ -92,8 +117,8 @@ jobs:
           cp config.json dist/
           # Bundle every runtime DLL this binary needs from the UCRT64 prefix so the
           # artifact runs on a machine without MSYS2 installed.
-          ldd build/rdas_aligner.exe \
-            | awk '/\/ucrt64\/bin\// { print $3 }' \
+          ldd build/rdas_aligner.exe > ldd.txt 2>&1 || true
+          awk 'tolower($0) ~ /ucrt64/ { print $3 }' ldd.txt \
             | xargs -r -I{} cp -n {} dist/
           echo "Staged files:"
           ls -l dist
